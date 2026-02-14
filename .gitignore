@@ -210,6 +210,15 @@ __marimo__/
 credentials.json
 token.json
 
+# Claude Code MCP configuration (contains API keys)
+.claude/config.json
+.claude/settings.local.json
+.mcp.json
+.env.notion
+
+# Personal notes
+TODO.txt
+
 # Downloaded newsletters
 newsletters/
 *.eml

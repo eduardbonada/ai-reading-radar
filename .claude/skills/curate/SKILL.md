@@ -1,0 +1,162 @@
+---
+name: curate
+description: Curate AI newsletters for BI relevance and upload to Notion
+---
+
+# Newsletter Curation Skill
+
+**Purpose**: Automatically curate AI newsletter articles for Business Intelligence & Data Analytics relevance and upload to Notion
+
+## How to Use
+
+```bash
+/curate
+```
+
+No manual input required - fully automated from email to Notion!
+
+## What This Skill Does
+
+1. Fetches emails from Gmail (unread, labeled "AI", from @tldrnewsletter.com)
+2. Saves to disk in `newsletters/` directory (temporary)
+3. Marks emails as read automatically
+4. Extracts articles from all newsletter files (title, summary, URL)
+5. Analyzes relevance against BI criteria defined in CLAUDE.md
+6. Assigns scores (0-10) and tags to each article
+7. Filters articles with relevance score ≥6
+8. Writes to Notion database "Data & AI Literature" automatically
+9. Provides summary of curation results with Notion links
+10. Cleans up newsletter files after successful curation
+
+## Filtering Criteria (BI Focus)
+
+Refer to CLAUDE.md for full criteria. Key focus areas:
+
+**✅ Save Articles About:**
+- AI Data Analysts: AI agents that query databases, generate insights
+- Text-to-SQL: Natural language to SQL systems
+- BI Automation: AI-powered dashboard generation, report automation
+- Analytics Automation: Automated insight generation, data analysis
+- AI Forecasting: ML models for business forecasting, demand prediction
+
+**❌ Filter Out:**
+- Generic AI news not related to BI/analytics
+- Image generation, art, creative AI
+- Pure theoretical research without practical applications
+- Consumer AI products unless BI-relevant
+- General LLM news unless directly applicable to analytics
+
+## Instructions for Claude
+
+When this skill is invoked:
+
+### 1. Fetch Newsletters from Gmail
+
+Run the Gmail fetcher script:
+```bash
+python3 scripts/gmail_fetcher.py
+```
+
+This will:
+- Authenticate with Gmail API
+- Fetch unread emails from `@tldrnewsletter.com` with label "AI"
+- Save them to `newsletters/` directory
+- Mark emails as read automatically
+
+If authentication fails or no new emails found, continue with existing newsletters in the directory.
+
+### 2. Scan for Newsletters
+
+Read all `.txt` files from `newsletters/` directory and process each file.
+
+### 3. Parse Each Newsletter
+
+For each newsletter, extract:
+- Newsletter source (TLDR AI, The Batch, Import AI, AI Breakfast, etc.) from Subject line
+- Publication date from Date field or filename
+- For each article section:
+  - Title
+  - Summary (newsletter's own summary)
+  - URL from the links section at bottom of email
+  - Article type (usually "Article", but could be "Video" or "Repository")
+
+### 4. Analyze Each Article
+
+Apply **STRICT** BI/Analytics filter using criteria from CLAUDE.md:
+
+**Score relevance (0-10):**
+- 0-3: Not relevant (generic AI, coding tools, image gen, consumer products)
+- 4-5: Tangentially related (might have BI applications but not focused)
+- 6-7: Relevant (clearly BI-related, worth reading)
+- 8-10: Highly relevant (directly addresses BI automation, AI data analysts, text-to-SQL, forecasting, analytics automation)
+
+**Assign categories:** `AI Tools`, `Agentic AI`, `Data Engineering`, `Data Quality`, `AI Management`, `Hiro`
+
+**Write 1-sentence justification** for the score.
+
+### 5. Filter Articles
+
+Keep only articles with score ≥6. Discard all articles scoring <6 (be strict!)
+
+### 6. Write to Notion
+
+Use the Notion MCP tool `mcp__claude_ai_Notion__notion-create-pages`:
+- Target database data source ID: `2f789602-1e23-801d-9b00-000b810d3659`
+- For each filtered article, create a page with properties:
+  - `Title`: Article title (title property)
+  - `userDefined:URL`: Article URL (url property - NOTE the special prefix!)
+  - `Summary`: Newsletter's summary (text property)
+  - `Source`: Newsletter name - one of ["TLDR AI", "The Batch", "Import AI", "AI Breakfast", "Substack", "Other"]
+  - `Relevance Score`: The 0-10 BI relevance score (number property)
+  - `Category`: JSON array of categories, e.g., `"[\"AI Tools\", \"Agentic AI\"]"`
+  - `Status`: "New" (status property)
+  - `Type`: "Article" (or "Video"/"Repository" if applicable)
+  - `date:Publication Date:start`: Publication date in "YYYY-MM-DD" format
+  - `date:Publication Date:is_datetime`: 0
+- **Do NOT set** the `Interesting` field - user will rate manually after reading
+- Batch write all articles in a single API call (max 100 articles)
+
+### 7. Provide Summary
+
+Provide a brief summary with just the numbers:
+- Newsletters processed
+- Articles scanned
+- Articles saved to Notion (score ≥6)
+- Articles filtered out
+- Precision rate
+- Link to Notion database
+
+**Note:** User will review article details in Notion - no need for detailed breakdown here.
+
+### 8. Cleanup
+
+After successful curation:
+- Delete all processed newsletter `.txt` files from `newsletters/` directory
+- Only delete files after confirming successful Notion writes
+- Use: `rm newsletters/*.txt`
+
+## Output Format
+
+Provide a concise summary:
+
+```markdown
+# Newsletter Curation Complete ✅
+
+**Newsletters Processed**: X
+**Articles Scanned**: Y
+**Saved to Notion**: Z (score ≥6)
+**Filtered Out**: W
+
+**Precision**: Z% met BI criteria
+**Notion**: [Link to database]
+```
+
+User will review full details in Notion - no need for article-by-article breakdown here.
+
+## Tips for Accurate Filtering
+
+- **Be strict**: Only save articles truly relevant to BI/analytics
+- **Focus on business applications**: Practical tools > theoretical research
+- **Look for keywords**: "data analysis", "SQL", "business intelligence", "forecasting", "insights", "dashboard", "analytics"
+- **Case studies matter**: Real business outcomes > demos
+- **When in doubt, filter out**: Better to miss borderline articles than pollute the reading list

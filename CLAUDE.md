@@ -158,22 +158,28 @@ ai-reading-radar/
 
 ## Notion Database Schema
 
-**Reading List Database**
+**Database Name**: "Data & AI Literature"
+**Database ID**: `2f7896021e2380e7ae31c2d9ba136d34`
+**Notion API Key**: Configured in `~/Library/Application Support/Claude/claude_desktop_config.json`
+
+**Fields**:
 - **Title** (title): Article headline
 - **URL** (url): Article link
-- **Summary** (rich text): 2-3 sentence summary
-- **Source** (select): Newsletter name
-- **Date Added** (date): When curated
-- **Relevance Score** (number): 0-10 rating
-- **Tags** (multi-select): BI-focused categories
-  - AI Data Analyst
-  - Text-to-SQL
-  - BI Automation
-  - Forecasting
-  - Analytics Tools
-  - Case Studies
-  - (Expand tags as new topics emerge)
-- **Status** (select): To Read, Reading, Read, Archived
+- **Summary** (rich text): 2-3 sentence summary from newsletter
+- **Source** (select): Newsletter name (TLDR AI, The Batch, Import AI, AI Breakfast, Substack, Other)
+- **Relevance Score** (number): 0-10 rating for BI relevance
+- **Category** (multi-select): Tags for categorization
+  - AI Tools
+  - Agentic AI
+  - Data Engineering
+  - Data Quality
+  - AI Management
+  - Hiro (custom tag)
+- **Status** (status): New, Not started, Next, In progress, Done
+- **Type** (select): Article, Video, Repository
+- **Interesting** (select): ⭐️⭐️⭐️, ⭐️⭐️, ⭐️ (relevance indicator)
+- **Publication Date** (date): When article was published
+- **Inserted Date** (created_time): Auto-populated when added
 
 **AI State Summaries Page**
 - Weekly "State of AI for Business Intelligence" summaries
