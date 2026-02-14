@@ -1,0 +1,11 @@
+# Gmail API integration
+google-auth-oauthlib==1.2.0
+google-auth-httplib2==0.2.0
+google-api-python-client==2.116.0
+
+# Email parsing (if needed for advanced parsing)
+beautifulsoup4==4.12.3
+html2text==2024.2.26
+
+# Optional: For better date parsing
+python-dateutil==2.8.2
