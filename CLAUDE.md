@@ -2,44 +2,64 @@
 
 An intelligent newsletter curator that monitors AI-related emails, filters articles based on personal interests, and maintains a curated reading list in Notion with summaries and overall AI landscape insights.
 
-## Current Scope (v1)
+## Current Scope (v2)
 
-**FOCUS**: AI for Business Intelligence & Data Analytics
+**DUAL FOCUS**:
+1. AI for Business Intelligence & Data Analytics
+2. Data Governance for AI
 
-Starting with a narrow, high-value filter to detect only articles related to:
+Starting with two high-value filters to detect articles related to:
+
+**Topic 1: AI for Business Intelligence & Data Analytics**
 - AI data analysts and analytics automation
 - Text-to-SQL and conversational BI
 - AI-powered forecasting and insights generation
 - Business Intelligence tools leveraging LLMs
 
-This focused approach ensures high precision before expanding to broader AI topics.
+**Topic 2: Data Governance for AI**
+- Data cataloging, documentation, and discovery
+- Data quality, validation, and observability
+- Data lineage, provenance, and contracts
+- Metadata management and governance frameworks
+
+This dual-topic approach captures both the AI analytics tools and the data infrastructure needed to support them.
 
 ## AI Interests & Filtering Criteria
 
-**INITIAL FOCUS**: AI for Business Intelligence & Data Analytics
+**DUAL FOCUS**: AI for Business Intelligence & Data Analytics + Data Governance for AI
 
 Articles should be selected based on relevance to:
 
-### Primary Interests (v1 - Business Intelligence Focus)
+### Primary Interests - Topic 1: AI for Business Intelligence
 - **AI Data Analysts**: AI agents that query databases, generate insights, create reports
 - **Business Intelligence Automation**: Using LLMs to automate BI workflows, dashboard generation
 - **Natural Language to SQL**: Text-to-SQL systems, conversational database interfaces
 - **Analytics Automation**: AI-powered data analysis, automated insight generation
 - **AI for Forecasting**: ML/AI models for business forecasting, demand prediction, time series
 
+### Primary Interests - Topic 2: Data Governance for AI
+- **Data Cataloging**: Tools for documenting data assets, schemas, business context
+- **Data Quality**: Validation, testing, profiling, anomaly detection for data
+- **Data Lineage**: Tracking data flow, transformations, provenance
+- **Data Observability**: Monitoring data pipelines, detecting data issues
+- **Data Contracts**: Defining and enforcing data quality agreements
+- **Metadata Management**: Organizing and governing data definitions, tags, ownership
+- **Data Discovery**: Tools for finding and understanding data assets
+
 ### Must Include
 - Practical implementation examples (code, APIs, products)
 - Business use cases with measurable outcomes
-- Tools/frameworks specifically for data analytics + AI
+- Tools/frameworks for data analytics, AI, or data governance
 - Case studies of AI replacing/augmenting analyst workflows
+- Real-world data governance implementations
 
 ### Filter Out
-- Generic AI news not related to BI/analytics
+- Generic AI news not related to BI/analytics or data governance
 - Pure theoretical research without practical applications
 - Hardware-focused articles (chips, GPUs)
 - Content focused on image generation, art, or creative applications
 - Consumer AI products (chatbots, personal assistants) unless BI-relevant
-- General LLM news unless directly applicable to analytics workflows
+- General LLM news unless directly applicable to analytics or data governance workflows
 
 ## Technical Architecture
 
@@ -166,8 +186,10 @@ ai-reading-radar/
 - **Title** (title): Article headline
 - **URL** (url): Article link
 - **Summary** (rich text): 2-3 sentence summary from newsletter
-- **Source** (select): Newsletter name (TLDR AI, The Batch, Import AI, AI Breakfast, Substack, Other)
-- **Relevance Score** (number): 0-10 rating for BI relevance
+- **Topic** (select): Primary focus area
+  - AI for Business Intelligence
+  - Data Governance for AI
+- **Relevance Score** (number): 0-10 rating for relevance
 - **Category** (multi-select): Tags for categorization
   - AI Tools
   - Agentic AI

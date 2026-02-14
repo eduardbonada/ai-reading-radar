@@ -1,11 +1,11 @@
 ---
 name: curate
-description: Curate AI newsletters for BI relevance and upload to Notion
+description: Curate AI newsletters for Business Intelligence and Data Governance and upload to Notion
 ---
 
 # Newsletter Curation Skill
 
-**Purpose**: Automatically curate AI newsletter articles for Business Intelligence & Data Analytics relevance and upload to Notion
+**Purpose**: Automatically curate AI newsletter articles for Business Intelligence, Data Analytics, and Data Governance relevance and upload to Notion
 
 ## How to Use
 
@@ -28,23 +28,32 @@ No manual input required - fully automated from email to Notion!
 9. Provides summary of curation results with Notion links
 10. Cleans up newsletter files after successful curation
 
-## Filtering Criteria (BI Focus)
+## Filtering Criteria (Dual Focus: BI + Data Governance)
 
 Refer to CLAUDE.md for full criteria. Key focus areas:
 
-**✅ Save Articles About:**
+**✅ Save Articles About - Topic 1: AI for Business Intelligence**
 - AI Data Analysts: AI agents that query databases, generate insights
 - Text-to-SQL: Natural language to SQL systems
 - BI Automation: AI-powered dashboard generation, report automation
 - Analytics Automation: Automated insight generation, data analysis
 - AI Forecasting: ML models for business forecasting, demand prediction
 
+**✅ Save Articles About - Topic 2: Data Governance for AI**
+- Data Cataloging: Documenting data assets, schemas, business context
+- Data Quality: Validation, testing, profiling, anomaly detection
+- Data Lineage: Tracking data flow, transformations, provenance
+- Data Observability: Monitoring data pipelines, detecting issues
+- Data Contracts: Defining and enforcing data quality agreements
+- Metadata Management: Organizing data definitions, tags, ownership
+- Data Discovery: Finding and understanding data assets
+
 **❌ Filter Out:**
-- Generic AI news not related to BI/analytics
+- Generic AI news not related to BI/analytics or data governance
 - Image generation, art, creative AI
 - Pure theoretical research without practical applications
 - Consumer AI products unless BI-relevant
-- General LLM news unless directly applicable to analytics
+- General LLM news unless directly applicable to analytics or data governance
 
 ## Instructions for Claude
 
@@ -82,21 +91,23 @@ For each newsletter, extract:
 
 ### 4. Analyze Each Article
 
-Apply **STRICT** BI/Analytics filter using criteria from CLAUDE.md:
+Apply **STRICT** filter using criteria from CLAUDE.md (dual focus: BI + Data Governance):
 
 **Score relevance (0-10):**
 - 0-3: Not relevant (generic AI, coding tools, image gen, consumer products)
-- 4-5: Tangentially related (might have BI applications but not focused)
-- 6-7: Relevant (clearly BI-related, worth reading)
-- 8-10: Highly relevant (directly addresses BI automation, AI data analysts, text-to-SQL, forecasting, analytics automation)
-
-**Assign categories:** `AI Tools`, `Agentic AI`, `Data Engineering`, `Data Quality`, `AI Management`, `Hiro`
+- 4-5: Tangentially related (might have BI/data governance applications but not focused)
+- 6-7: Relevant (clearly BI or data governance related, worth reading)
+- 8-10: Highly relevant (directly addresses BI automation, AI data analysts, text-to-SQL, forecasting, analytics automation, OR data cataloging, quality, lineage, observability, contracts)
 
 **Write 1-sentence justification** for the score.
 
 ### 5. Filter Articles
 
-Keep only articles with score ≥6. Discard all articles scoring <6 (be strict!)
+Keep only articles with score ≥6 that match EITHER:
+- Topic 1: AI for Business Intelligence & Data Analytics
+- Topic 2: Data Governance for AI
+
+Discard all articles scoring <6 (be strict!)
 
 ### 6. Write to Notion
 
@@ -106,9 +117,8 @@ Use the Notion MCP tool `mcp__claude_ai_Notion__notion-create-pages`:
   - `Title`: Article title (title property)
   - `userDefined:URL`: Article URL (url property - NOTE the special prefix!)
   - `Summary`: Newsletter's summary (text property)
-  - `Source`: Newsletter name - one of ["TLDR AI", "The Batch", "Import AI", "AI Breakfast", "Substack", "Other"]
-  - `Relevance Score`: The 0-10 BI relevance score (number property)
-  - `Category`: JSON array of categories, e.g., `"[\"AI Tools\", \"Agentic AI\"]"`
+  - `Topic`: Primary topic - one of ["AI for Business Intelligence", "Data Governance for AI"]
+  - `Relevance Score`: The 0-10 relevance score (number property)
   - `Status`: "New" (status property)
   - `Type`: "Article" (or "Video"/"Repository" if applicable)
   - `date:Publication Date:start`: Publication date in "YYYY-MM-DD" format
@@ -155,8 +165,9 @@ User will review full details in Notion - no need for article-by-article breakdo
 
 ## Tips for Accurate Filtering
 
-- **Be strict**: Only save articles truly relevant to BI/analytics
+- **Be strict**: Only save articles truly relevant to BI/analytics OR data governance
 - **Focus on business applications**: Practical tools > theoretical research
-- **Look for keywords**: "data analysis", "SQL", "business intelligence", "forecasting", "insights", "dashboard", "analytics"
+- **Look for BI keywords**: "data analysis", "SQL", "business intelligence", "forecasting", "insights", "dashboard", "analytics", "AI analyst"
+- **Look for data governance keywords**: "data catalog", "data quality", "data lineage", "data observability", "data contracts", "metadata", "data discovery", "data governance"
 - **Case studies matter**: Real business outcomes > demos
 - **When in doubt, filter out**: Better to miss borderline articles than pollute the reading list
