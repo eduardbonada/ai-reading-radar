@@ -17,7 +17,7 @@ No manual input required - fully automated from email to Notion!
 
 ## What This Skill Does
 
-1. Fetches emails from Gmail (unread, labeled "AI", from @tldrnewsletter.com)
+1. Fetches emails from Gmail (unread, labeled "AI", from @tldrnewsletter.com OR @daily.therundown.ai)
 2. Saves to disk in `newsletters/` directory (temporary)
 3. Marks emails as read automatically
 4. Extracts articles from all newsletter files (title, summary, URL)
@@ -61,14 +61,18 @@ When this skill is invoked:
 
 ### 1. Fetch Newsletters from Gmail
 
-Run the Gmail fetcher script:
+Run the Gmail fetcher script for each newsletter source:
 ```bash
-python3 scripts/gmail_fetcher.py
+# Fetch TLDR newsletters
+python3 scripts/gmail_fetcher.py --from "@tldrnewsletter.com"
+
+# Fetch Rundown AI newsletters
+python3 scripts/gmail_fetcher.py --from "@daily.therundown.ai"
 ```
 
 This will:
 - Authenticate with Gmail API
-- Fetch unread emails from `@tldrnewsletter.com` with label "AI"
+- Fetch unread emails from specified domain with label "AI"
 - Save them to `newsletters/` directory
 - Mark emails as read automatically
 
@@ -80,14 +84,29 @@ Read all `.txt` files from `newsletters/` directory and process each file.
 
 ### 3. Parse Each Newsletter
 
-For each newsletter, extract:
-- Newsletter source (TLDR AI, The Batch, Import AI, AI Breakfast, etc.) from Subject line
+**For TLDR newsletters (@tldrnewsletter.com):**
+- Newsletter source: TLDR AI
 - Publication date from Date field or filename
 - For each article section:
   - Title
   - Summary (newsletter's own summary)
   - URL from the links section at bottom of email
   - Article type (usually "Article", but could be "Video" or "Repository")
+
+**For Rundown AI newsletters (@daily.therundown.ai):**
+- Newsletter source: The Rundown AI
+- Publication date from Date field
+- For each article in "LATEST DEVELOPMENTS" section:
+  - Extract title from markdown link format: `[_**Title**_](URL)`
+  - Extract URL from same markdown link
+  - Extract summary from "The Rundown:" paragraph
+  - Extract details from "The details:" bullets
+  - Extract context from "Why it matters:" paragraph
+  - Combine these into a comprehensive summary
+  - Article type: "Article"
+- **SKIP** the "Everything else in AI today" section entirely
+- **SKIP** sponsored content (sections with "TOGETHER WITH" or "PRESENTED BY")
+- Focus only on main feature articles with full analysis
 
 ### 4. Analyze Each Article
 
@@ -117,6 +136,7 @@ Use the Notion MCP tool `mcp__claude_ai_Notion__notion-create-pages`:
   - `Title`: Article title (title property)
   - `userDefined:URL`: Article URL (url property - NOTE the special prefix!)
   - `Summary`: Newsletter's summary (text property)
+  - `Newsletter`: Newsletter source - "TLDR AI" or "The Rundown AI"
   - `Topic`: Primary topic - one of ["AI for Business Intelligence", "Data Governance for AI"]
   - `Relevance Score`: The 0-10 relevance score (number property)
   - `Status`: "New" (status property)
@@ -128,15 +148,13 @@ Use the Notion MCP tool `mcp__claude_ai_Notion__notion-create-pages`:
 
 ### 7. Provide Summary
 
-Provide a brief summary with just the numbers:
+Provide a brief summary:
 - Newsletters processed
 - Articles scanned
 - Articles saved to Notion (score ≥6)
 - Articles filtered out
 - Precision rate
 - Link to Notion database
-
-**Note:** User will review article details in Notion - no need for detailed breakdown here.
 
 ### 8. Cleanup
 
