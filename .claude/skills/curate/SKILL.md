@@ -17,7 +17,7 @@ No manual input required - fully automated from email to Notion!
 
 ## What This Skill Does
 
-1. Fetches emails from Gmail (unread, labeled "AI", from @tldrnewsletter.com OR @daily.therundown.ai)
+1. Fetches emails from Gmail (unread, labeled "AI", from @tldrnewsletter.com OR @daily.therundown.ai OR datapoints@deeplearning.ai)
 2. Saves to disk in `newsletters/` directory (temporary)
 3. Marks emails as read automatically
 4. Extracts articles from all newsletter files (title, summary, URL)
@@ -68,6 +68,9 @@ python3 scripts/gmail_fetcher.py --from "@tldrnewsletter.com"
 
 # Fetch Rundown AI newsletters
 python3 scripts/gmail_fetcher.py --from "@daily.therundown.ai"
+
+# Fetch Data Points newsletters
+python3 scripts/gmail_fetcher.py --from "datapoints@deeplearning.ai"
 ```
 
 This will:
@@ -85,7 +88,7 @@ Read all `.txt` files from `newsletters/` directory and process each file.
 ### 3. Parse Each Newsletter
 
 **For TLDR newsletters (@tldrnewsletter.com):**
-- Newsletter source: TLDR AI
+- Newsletter source: Determine from subject/header — "TLDR AI" for AI newsletters, "TLDR Data" for Data newsletters
 - Publication date from Date field or filename
 - For each article section:
   - Title
@@ -107,6 +110,22 @@ Read all `.txt` files from `newsletters/` directory and process each file.
 - **SKIP** the "Everything else in AI today" section entirely
 - **SKIP** sponsored content (sections with "TOGETHER WITH" or "PRESENTED BY")
 - Focus only on main feature articles with full analysis
+
+**For Data Points newsletters (datapoints@deeplearning.ai):**
+- Newsletter source: Data Points
+- Publication date from Date field
+- The newsletter has a flat structure with main articles as standalone sections:
+  - Title appears as a bold/standalone line (e.g., "Qwen 3.5 sets SOTA on instruction following, agentic search, and more")
+  - Summary is the paragraph(s) following the title
+  - URL is embedded in a source attribution at the end of each article: `(Source Name (URL))` — extract the URL from within the parentheses
+  - Note: URLs use tracking redirects via `info.deeplearning.ai/e3t/...` — use these as-is (they redirect to the actual article)
+  - Article type: "Article"
+- **SKIP** the "Other top AI news and research stories covered in depth" bullet list — these are summaries of The Batch content, not standalone articles
+- **SKIP** "Quote of the week" section
+- **SKIP** promotional content (DeepLearning.AI courses, Pro Membership offers)
+- **SKIP** "Read the latest issue of The Batch" references
+- **SKIP** social media links and footer content
+- Focus only on the main feature articles between the intro ("But first:" or "Welcome back!") and the "Quote of the week" or "Other top AI news" sections
 
 ### 4. Analyze Each Article
 
@@ -136,7 +155,7 @@ Use the Notion MCP tool `mcp__claude_ai_Notion__notion-create-pages`:
   - `Title`: Article title (title property)
   - `userDefined:URL`: Article URL (url property - NOTE the special prefix!)
   - `Summary`: Newsletter's summary (text property)
-  - `Newsletter`: Newsletter source - "TLDR AI" or "The Rundown AI"
+  - `Newsletter`: Newsletter source - "TLDR AI", "TLDR Data", "The Rundown AI", or "Data Points"
   - `Topic`: Primary topic - one of ["AI for Business Intelligence", "Data Governance for AI"]
   - `Relevance Score`: The 0-10 relevance score (number property)
   - `Status`: "New" (status property)
