@@ -1,210 +1,257 @@
 ---
 name: curate
-description: Curate AI newsletters for Business Intelligence and Data Governance and upload to Notion
+description: Curate AI newsletters — general AI news summary + AI for Business Intelligence articles — and upload to Notion
 ---
 
 # Newsletter Curation Skill
 
-**Purpose**: Automatically curate AI newsletter articles for Business Intelligence, Data Analytics, and Data Governance relevance and upload to Notion
+**Purpose**: Fetch all unchecked issues from TLDR AI, TLDR Data, and The Batch since the last run. For each run produce:
+1. **General AI News summary** — a synthesized digest of notable AI developments
+2. **General AI key articles** — saved to Notion with Topic = "General AI"
+3. **AI for Business Intelligence articles** — saved to Notion with Topic = "AI for Business Intelligence"
+
+## Sources
+
+| Newsletter | Frequency | Archives | Issue URL |
+|---|---|---|---|
+| TLDR AI | Daily (Mon–Fri) | `https://tldr.tech/ai/archives` | `https://tldr.tech/ai/YYYY-MM-DD` |
+| TLDR Data | Twice a week (Mon/Thu) | `https://tldr.tech/data/archives` | `https://tldr.tech/data/YYYY-MM-DD` |
+| The Batch | Weekly (Wed) | `https://www.deeplearning.ai/the-batch/` | `https://www.deeplearning.ai/the-batch/issue-N/` |
 
 ## How to Use
 
 ```bash
-/curate
+/curate                          # process all new issues since last run → updates state
+/curate 2026-02-27               # process a single date → does NOT update state
+/curate 2026-02-24 2026-02-28    # process a date range → updates state to end date
 ```
 
-No manual input required - fully automated from email to Notion!
+## State File
 
-## What This Skill Does
+State is stored at: `.claude/skills/curate/state.json`
 
-1. Fetches emails from Gmail (unread, labeled "AI", from @tldrnewsletter.com OR @daily.therundown.ai OR datapoints@deeplearning.ai)
-2. Saves to disk in `newsletters/` directory (temporary)
-3. Marks emails as read automatically
-4. Extracts articles from all newsletter files (title, summary, URL)
-5. Analyzes relevance against BI criteria defined in CLAUDE.md
-6. Assigns scores (0-10) and tags to each article
-7. Filters articles with relevance score ≥6
-8. Writes to Notion database "Data & AI Literature" automatically
-9. Provides summary of curation results with Notion links
-10. Cleans up newsletter files after successful curation
+```json
+{
+  "tldr_ai": { "last_curated_date": "YYYY-MM-DD" },
+  "tldr_data": { "last_curated_date": "YYYY-MM-DD" },
+  "the_batch": { "last_issue": 342 },
+  "runs": [
+    { "date": "YYYY-MM-DD", "source": "TLDR AI", "scanned": 13, "saved_bi": 0, "saved_general": 2 }
+  ]
+}
+```
 
-## Filtering Criteria (Dual Focus: BI + Data Governance)
-
-Refer to CLAUDE.md for full criteria. Key focus areas:
-
-**✅ Save Articles About - Topic 1: AI for Business Intelligence**
-- AI Data Analysts: AI agents that query databases, generate insights
-- Text-to-SQL: Natural language to SQL systems
-- BI Automation: AI-powered dashboard generation, report automation
-- Analytics Automation: Automated insight generation, data analysis
-- AI Forecasting: ML models for business forecasting, demand prediction
-
-**✅ Save Articles About - Topic 2: Data Governance for AI**
-- Data Cataloging: Documenting data assets, schemas, business context
-- Data Quality: Validation, testing, profiling, anomaly detection
-- Data Lineage: Tracking data flow, transformations, provenance
-- Data Observability: Monitoring data pipelines, detecting issues
-- Data Contracts: Defining and enforcing data quality agreements
-- Metadata Management: Organizing data definitions, tags, ownership
-- Data Discovery: Finding and understanding data assets
-
-**❌ Filter Out:**
-- Generic AI news not related to BI/analytics or data governance
-- Image generation, art, creative AI
-- Pure theoretical research without practical applications
-- Consumer AI products unless BI-relevant
-- General LLM news unless directly applicable to analytics or data governance
+---
 
 ## Instructions for Claude
 
-When this skill is invoked:
+When this skill is invoked, process all three sources in sequence: TLDR AI → TLDR Data → The Batch.
 
-### 1. Fetch Newsletters from Gmail
+### Step 1 — Read State
 
-Run the Gmail fetcher script for each newsletter source:
-```bash
-# Fetch TLDR newsletters
-python3 scripts/gmail_fetcher.py --from "@tldrnewsletter.com"
+Read `.claude/skills/curate/state.json` using the Read tool.
 
-# Fetch Rundown AI newsletters
-python3 scripts/gmail_fetcher.py --from "@daily.therundown.ai"
+---
 
-# Fetch Data Points newsletters
-python3 scripts/gmail_fetcher.py --from "datapoints@deeplearning.ai"
+## Source A: TLDR AI
+
+### A1. Discover New Issues via Archives
+
+Fetch the archives page to get the list of actually published dates:
+- `url`: `https://tldr.tech/ai/archives`
+- `prompt`: "List all newsletter issues on this page with their dates in YYYY-MM-DD format."
+
+Determine the date window:
+
+| Invocation | start_date | end_date | Updates state? |
+|---|---|---|---|
+| `/curate` | `tldr_ai.last_curated_date` + 1 day | today | ✅ yes |
+| `/curate 2026-02-27` | 2026-02-27 | 2026-02-27 | ❌ no |
+| `/curate 2026-02-24 2026-02-28` | 2026-02-24 | 2026-02-28 | ✅ yes, to end date |
+
+Filter the archives list to dates within the window. If empty, report "TLDR AI already up to date" and skip to TLDR Data.
+
+### A2. For Each Date — Fetch and Parse
+
+Use `WebFetch`:
+- `url`: `https://tldr.tech/ai/{YYYY-MM-DD}`
+- `prompt`: "Extract all articles from this TLDR AI newsletter. For each article return: section name, article title, reading time, summary text, and the article URL. List every article in order."
+
+If no articles found: skip the date, continue.
+
+Extract per article: **Title**, **Summary**, **URL**, **Section**, **Reading Time**.
+Skip **⚡️ Quick Links** and **Sponsor** sections.
+
+---
+
+## Source B: TLDR Data
+
+### B1. Discover New Issues via Archives
+
+TLDR Data publishes **twice a week (Mon/Thu)** — do not guess dates. Use the archives page:
+- `url`: `https://tldr.tech/data/archives`
+- `prompt`: "List all newsletter issues on this page with their dates in YYYY-MM-DD format."
+
+Apply same date window logic as TLDR AI but using `tldr_data.last_curated_date`.
+If no dates in window, report "TLDR Data already up to date" and skip to The Batch.
+
+### B2. For Each Date — Fetch and Parse
+
+Use `WebFetch`:
+- `url`: `https://tldr.tech/data/{YYYY-MM-DD}`
+- `prompt`: "Extract all articles from this TLDR Data newsletter. For each article return: section name, article title, reading time, summary text, and the article URL. List every article in order."
+
+If no articles found: skip the date, continue.
+
+Extract per article: **Title**, **Summary**, **URL**, **Section**, **Reading Time**.
+Skip **Quick Links** and **Sponsor** sections.
+
+---
+
+## Source C: The Batch
+
+### C1. Find New Issues
+
+Fetch the homepage to find new issues:
+- `url`: `https://www.deeplearning.ai/the-batch/`
+- `prompt`: "List all newsletter issues shown on this page with their issue number and publication date."
+
+Find all issues with number > `the_batch.last_issue`. If none, report "The Batch already up to date" and skip.
+
+### C2. For Each New Issue — Fetch and Parse
+
+Use `WebFetch`:
+- `url`: `https://www.deeplearning.ai/the-batch/issue-{N}/`
+- `prompt`: "Extract all articles from this issue of The Batch newsletter. For each article return: title, summary (combine What's new + Why it matters sections), and external URL if available. Skip Andrew Ng's editorial letter."
+
+Extract per article: **Title**, **Summary**, **URL**, **Issue number**, **Publication date**.
+
+---
+
+## Step 2 — Dual Scoring
+
+For **every article** across all sources, assign **two independent scores**:
+
+### Score A: BI Relevance (0-10)
+Focus: AI for Business Intelligence & Data Analytics
+
+- 0-3: Not relevant (generic AI model news, image gen, consumer products, hardware)
+- 4-5: Tangentially related (data tools without clear BI application)
+- 6-7: Relevant to BI/analytics practitioners
+- 8-10: Directly addresses AI data analysts, text-to-SQL, BI automation, forecasting, analytics automation
+
+**Save if Score A ≥ 6**
+
+### Score B: General AI Importance (0-10)
+Focus: Notable AI developments worth tracking
+
+- 0-3: Routine/minor (incremental updates, press releases)
+- 4-5: Interesting but not major
+- 6-7: Notable (significant model release, important research, meaningful industry development)
+- 8-10: Major news (breakthrough, paradigm shift, significant industry event)
+
+**Save if Score B ≥ 7** (higher threshold — be selective, ~3-5 articles per run)
+
+When saving a General AI article, choose the Topic:
+- `"Agentic AI"` — if the article is **primarily** about AI agents, multi-agent systems, agent frameworks, autonomous AI workflows, or agentic architectures
+- `"General AI"` — everything else (model releases, policy, industry news, research)
+
+Write a 1-sentence justification for each score.
+
+An article may qualify for **both tracks** — save it twice with different Topic values.
+
+---
+
+## Step 3 — Write to Notion
+
+Use `mcp__claude_ai_Notion__notion-create-pages` with data source ID: `2f789602-1e23-801d-9b00-000b810d3659`
+
+**For BI articles (Score A ≥ 6):**
+- `Topic`: `"AI for BI"`
+- `Relevance Score`: Score A value
+
+**For General AI articles (Score B ≥ 7):**
+- `Topic`: `"Agentic AI"` if primarily about agents/agentic systems, otherwise `"General AI"`
+- `Relevance Score`: Score B value
+
+**Common properties for all articles:**
+- `Title`: article title
+- `userDefined:URL`: article URL
+- `Summary`: newsletter summary
+- `Newsletter`: `"TLDR AI"`, `"TLDR Data"`, or `"The Batch"`
+- `Status`: `"New"`
+- `Type`: `"Article"` (or `"Repository"` if GitHub)
+- `date:Publication Date:start`: date in `YYYY-MM-DD` format
+- `date:Publication Date:is_datetime`: 0
+- Do NOT set `Interesting` — user rates manually
+
+Batch all articles (both tracks combined) in a single API call.
+
+---
+
+## Step 4 — Generate General AI News Summary
+
+After processing all sources, synthesize a **General AI News digest**:
+
+```
+## 🌐 General AI — {date range covered}
+
+{2-4 sentences summarizing the most notable AI developments across all newsletters.
+Focus on: major model releases, significant industry events, important research,
+policy developments. Written as a concise briefing for someone who wants to stay
+informed without reading everything.}
+
+**Key stories:**
+- {Title} ({source}) — {one-line summary}
+- {Title} ({source}) — {one-line summary}
+[list the articles saved with Score B ≥ 7]
 ```
 
-This will:
-- Authenticate with Gmail API
-- Fetch unread emails from specified domain with label "AI"
-- Save them to `newsletters/` directory
-- Mark emails as read automatically
+---
 
-If authentication fails or no new emails found, continue with existing newsletters in the directory.
+## Step 5 — Update State
 
-### 2. Scan for Newsletters
+After processing (only when running without a specific date argument):
 
-Read all `.txt` files from `newsletters/` directory and process each file.
+Update `.claude/skills/curate/state.json`:
+- `tldr_ai.last_curated_date` → most recent TLDR AI date processed
+- `tldr_data.last_curated_date` → most recent TLDR Data date processed
+- `the_batch.last_issue` → highest issue number processed
+- Append to `runs` per source: `{ "date": "YYYY-MM-DD", "source": "...", "scanned": X, "saved_bi": N, "saved_general": M }`
 
-### 3. Parse Each Newsletter
+Use the Edit tool to write the updated JSON.
 
-**For TLDR newsletters (@tldrnewsletter.com):**
-- Newsletter source: Determine from subject/header — "TLDR AI" for AI newsletters, "TLDR Data" for Data newsletters
-- Publication date from Date field or filename
-- For each article section:
-  - Title
-  - Summary (newsletter's own summary)
-  - URL from the links section at bottom of email
-  - Article type (usually "Article", but could be "Video" or "Repository")
+---
 
-**For Rundown AI newsletters (@daily.therundown.ai):**
-- Newsletter source: The Rundown AI
-- Publication date from Date field
-- For each article in "LATEST DEVELOPMENTS" section:
-  - Extract title from markdown link format: `[_**Title**_](URL)`
-  - Extract URL from same markdown link
-  - Extract summary from "The Rundown:" paragraph
-  - Extract details from "The details:" bullets
-  - Extract context from "Why it matters:" paragraph
-  - Combine these into a comprehensive summary
-  - Article type: "Article"
-- **SKIP** the "Everything else in AI today" section entirely
-- **SKIP** sponsored content (sections with "TOGETHER WITH" or "PRESENTED BY")
-- Focus only on main feature articles with full analysis
+## Step 6 — Print Full Output
 
-**For Data Points newsletters (datapoints@deeplearning.ai):**
-- Newsletter source: Data Points
-- Publication date from Date field
-- The newsletter has a flat structure with main articles as standalone sections:
-  - Title appears as a bold/standalone line (e.g., "Qwen 3.5 sets SOTA on instruction following, agentic search, and more")
-  - Summary is the paragraph(s) following the title
-  - URL is embedded in a source attribution at the end of each article: `(Source Name (URL))` — extract the URL from within the parentheses
-  - Note: URLs use tracking redirects via `info.deeplearning.ai/e3t/...` — use these as-is (they redirect to the actual article)
-  - Article type: "Article"
-- **SKIP** the "Other top AI news and research stories covered in depth" bullet list — these are summaries of The Batch content, not standalone articles
-- **SKIP** "Quote of the week" section
-- **SKIP** promotional content (DeepLearning.AI courses, Pro Membership offers)
-- **SKIP** "Read the latest issue of The Batch" references
-- **SKIP** social media links and footer content
-- Focus only on the main feature articles between the intro ("But first:" or "Welcome back!") and the "Quote of the week" or "Other top AI news" sections
+```
+# Curation Run Complete — {date range}
 
-### 4. Analyze Each Article
+## 🌐 General AI News
+{digest paragraph}
+Key stories: [list]
 
-Apply **STRICT** filter using criteria from CLAUDE.md (dual focus: BI + Data Governance):
+## 📊 AI for Business Intelligence
+[per source: list of saved articles with score and one-line reason]
 
-**Score relevance (0-10):**
-- 0-3: Not relevant (generic AI, coding tools, image gen, consumer products)
-- 4-5: Tangentially related (might have BI/data governance applications but not focused)
-- 6-7: Relevant (clearly BI or data governance related, worth reading)
-- 8-10: Highly relevant (directly addresses BI automation, AI data analysts, text-to-SQL, forecasting, analytics automation, OR data cataloging, quality, lineage, observability, contracts)
+## Stats
+| Source | Scanned | BI Saved | General Saved |
+|--------|---------|----------|---------------|
+| TLDR AI | X | N | M |
+| TLDR Data | X | N | M |
+| The Batch | X | N | M |
+| Total | X | N | M |
 
-**Write 1-sentence justification** for the score.
-
-### 5. Filter Articles
-
-Keep only articles with score ≥6 that match EITHER:
-- Topic 1: AI for Business Intelligence & Data Analytics
-- Topic 2: Data Governance for AI
-
-Discard all articles scoring <6 (be strict!)
-
-### 6. Write to Notion
-
-Use the Notion MCP tool `mcp__claude_ai_Notion__notion-create-pages`:
-- Target database data source ID: `2f789602-1e23-801d-9b00-000b810d3659`
-- For each filtered article, create a page with properties:
-  - `Title`: Article title (title property)
-  - `userDefined:URL`: Article URL (url property - NOTE the special prefix!)
-  - `Summary`: Newsletter's summary (text property)
-  - `Newsletter`: Newsletter source - "TLDR AI", "TLDR Data", "The Rundown AI", or "Data Points"
-  - `Topic`: Primary topic - one of ["AI for Business Intelligence", "Data Governance for AI"]
-  - `Relevance Score`: The 0-10 relevance score (number property)
-  - `Status`: "New" (status property)
-  - `Type`: "Article" (or "Video"/"Repository" if applicable)
-  - `date:Publication Date:start`: Publication date in "YYYY-MM-DD" format
-  - `date:Publication Date:is_datetime`: 0
-- **Do NOT set** the `Interesting` field - user will rate manually after reading
-- Batch write all articles in a single API call (max 100 articles)
-
-### 7. Provide Summary
-
-Provide a brief summary:
-- Newsletters processed
-- Articles scanned
-- Articles saved to Notion (score ≥6)
-- Articles filtered out
-- Precision rate
-- Link to Notion database
-
-### 8. Cleanup
-
-After successful curation:
-- Delete all processed newsletter `.txt` files from `newsletters/` directory
-- Only delete files after confirming successful Notion writes
-- Use: `rm newsletters/*.txt`
-
-## Output Format
-
-Provide a concise summary:
-
-```markdown
-# Newsletter Curation Complete ✅
-
-**Newsletters Processed**: X
-**Articles Scanned**: Y
-**Saved to Notion**: Z (score ≥6)
-**Filtered Out**: W
-
-**Precision**: Z% met BI criteria
-**Notion**: [Link to database]
+Notion: [link to database]
 ```
 
-User will review full details in Notion - no need for article-by-article breakdown here.
+---
 
-## Tips for Accurate Filtering
+## Tips
 
-- **Be strict**: Only save articles truly relevant to BI/analytics OR data governance
-- **Focus on business applications**: Practical tools > theoretical research
-- **Look for BI keywords**: "data analysis", "SQL", "business intelligence", "forecasting", "insights", "dashboard", "analytics", "AI analyst"
-- **Look for data governance keywords**: "data catalog", "data quality", "data lineage", "data observability", "data contracts", "metadata", "data discovery", "data governance"
-- **Case studies matter**: Real business outcomes > demos
-- **When in doubt, filter out**: Better to miss borderline articles than pollute the reading list
+- **BI track**: Be strict — only save articles truly relevant to BI analytics workflows
+- **General AI track**: Be selective — aim for 3-5 truly notable stories per run, not everything
+- **Key BI keywords**: "data analysis", "SQL", "business intelligence", "forecasting", "insights", "dashboard", "analytics", "AI analyst", "text-to-SQL"
+- **Key General AI signals**: new frontier models, major product launches, significant research papers, industry-shifting events
+- **When in doubt on BI, filter out. When in doubt on General AI, also filter out.**

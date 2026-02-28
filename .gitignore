@@ -206,10 +206,6 @@ marimo/_static/
 marimo/_lsp/
 __marimo__/
 
-# Gmail API credentials (NEVER COMMIT THESE)
-credentials.json
-token.json
-
 # Claude Code MCP configuration (contains API keys)
 .claude/config.json
 .claude/settings.local.json
@@ -219,6 +215,3 @@ token.json
 # Personal notes
 TODO.txt
 
-# Downloaded newsletters
-newsletters/
-*.eml
