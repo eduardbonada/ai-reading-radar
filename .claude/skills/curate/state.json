@@ -1,9 +1,9 @@
 {
   "tldr_ai": {
-    "last_curated_date": "2026-02-27"
+    "last_curated_date": "2026-03-05"
   },
   "tldr_data": {
-    "last_curated_date": "2026-02-26"
+    "last_curated_date": "2026-03-05"
   },
   "the_batch": {
     "last_issue": 342
@@ -12,6 +12,9 @@
     { "date": "2026-02-27", "source": "TLDR AI", "scanned": 13, "saved": 0 },
     { "date": "2026-02-28", "source": "TLDR AI", "scanned": 60, "saved_bi": 3, "saved_general": 13 },
     { "date": "2026-02-28", "source": "TLDR Data", "scanned": 24, "saved_bi": 14, "saved_general": 0 },
-    { "date": "2026-02-28", "source": "The Batch", "scanned": 0, "saved_bi": 0, "saved_general": 0 }
+    { "date": "2026-02-28", "source": "The Batch", "scanned": 0, "saved_bi": 0, "saved_general": 0 },
+    { "date": "2026-03-05", "source": "TLDR AI", "scanned": 52, "saved_bi": 0, "saved_swe": 3, "saved_general": 6 },
+    { "date": "2026-03-05", "source": "TLDR Data", "scanned": 22, "saved_bi": 5, "saved_swe": 0, "saved_general": 0 },
+    { "date": "2026-03-05", "source": "The Batch", "scanned": 0, "saved_bi": 0, "saved_swe": 0, "saved_general": 0 }
   ]
 }

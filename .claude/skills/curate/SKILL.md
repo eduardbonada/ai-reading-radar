@@ -1,6 +1,6 @@
 ---
 name: curate
-description: Curate AI newsletters — general AI news summary + AI for Business Intelligence articles — and upload to Notion
+description: Curate AI newsletters — general AI news summary + AI for BI + AI for SWE articles — and upload to Notion
 ---
 
 # Newsletter Curation Skill
@@ -8,7 +8,8 @@ description: Curate AI newsletters — general AI news summary + AI for Business
 **Purpose**: Fetch all unchecked issues from TLDR AI, TLDR Data, and The Batch since the last run. For each run produce:
 1. **General AI News summary** — a synthesized digest of notable AI developments
 2. **General AI key articles** — saved to Notion with Topic = "General AI"
-3. **AI for Business Intelligence articles** — saved to Notion with Topic = "AI for Business Intelligence"
+3. **AI for Business Intelligence articles** — saved to Notion with Topic = "AI for BI"
+4. **AI for Software Development articles** — saved to Notion with Topic = "AI for SWE"
 
 ## Sources
 
@@ -36,7 +37,7 @@ State is stored at: `.claude/skills/curate/state.json`
   "tldr_data": { "last_curated_date": "YYYY-MM-DD" },
   "the_batch": { "last_issue": 342 },
   "runs": [
-    { "date": "YYYY-MM-DD", "source": "TLDR AI", "scanned": 13, "saved_bi": 0, "saved_general": 2 }
+    { "date": "YYYY-MM-DD", "source": "TLDR AI", "scanned": 13, "saved_bi": 0, "saved_swe": 1, "saved_general": 2 }
   ]
 }
 ```
@@ -130,7 +131,7 @@ Extract per article: **Title**, **Summary**, **URL**, **Issue number**, **Public
 
 ## Step 2 — Dual Scoring
 
-For **every article** across all sources, assign **two independent scores**:
+For **every article** across all sources, assign **three independent scores**:
 
 ### Score A: BI Relevance (0-10)
 Focus: AI for Business Intelligence & Data Analytics
@@ -156,36 +157,74 @@ When saving a General AI article, choose the Topic:
 - `"Agentic AI"` — if the article is **primarily** about AI agents, multi-agent systems, agent frameworks, autonomous AI workflows, or agentic architectures
 - `"General AI"` — everything else (model releases, policy, industry news, research)
 
+### Score C: AI Paradigm Shift in Product & Software (0-10)
+Focus: How AI fundamentally redefines product creation, software teams, and the industry
+
+- 0-3: Not relevant (routine AI tool updates, incremental dev tool features)
+- 4-5: Tangentially related (AI coding tools without broader paradigm discussion)
+- 6-7: Discusses meaningful shifts in how products are built or teams are structured due to AI
+- 8-10: Directly addresses paradigm change — redefining product orgs, non-engineers shipping products, "death of traditional SDLC", radical team restructuring
+
+**Important**: This track is NOT about AI helping developers code faster. It's about AI causing a fundamental shift in what product teams look like, who builds software, and how the industry operates. A new copilot feature = not relevant. A CEO explaining why they cut their eng team 80% because of AI = highly relevant.
+
+**Save if Score C ≥ 6**
+
 Write a 1-sentence justification for each score.
 
-An article may qualify for **both tracks** — save it twice with different Topic values.
+An article may qualify for **multiple tracks** — save it once per qualifying topic with the respective Topic value.
 
 ---
 
-## Step 3 — Write to Notion
+## Step 3 — Write to Notion (Direct API via curl)
 
-Use `mcp__claude_ai_Notion__notion-create-pages` with data source ID: `2f789602-1e23-801d-9b00-000b810d3659`
+The MCP Notion server is unreliable. Use the Notion REST API directly via `curl` and the Bash tool.
 
-**For BI articles (Score A ≥ 6):**
-- `Topic`: `"AI for BI"`
-- `Relevance Score`: Score A value
+**API details:**
+- Endpoint: `https://api.notion.com/v1/pages`
+- Method: POST
+- Headers: `Authorization: Bearer $NOTION_TOKEN`, `Notion-Version: 2022-06-28`, `Content-Type: application/json`
+- Database ID: `2f7896021e2380e7ae31c2d9ba136d34`
+- **Token**: Read from env var `NOTION_TOKEN`. Before making any API calls, read the token: `NOTION_TOKEN=$(grep -o '"NOTION_TOKEN": "[^"]*"' ~/.claude/config.json | cut -d'"' -f4)`
 
-**For General AI articles (Score B ≥ 7):**
-- `Topic`: `"Agentic AI"` if primarily about agents/agentic systems, otherwise `"General AI"`
-- `Relevance Score`: Score B value
+**For each article, create a page with this JSON body:**
 
-**Common properties for all articles:**
-- `Title`: article title
-- `userDefined:URL`: article URL
-- `Summary`: newsletter summary
-- `Newsletter`: `"TLDR AI"`, `"TLDR Data"`, or `"The Batch"`
-- `Status`: `"New"`
-- `Type`: `"Article"` (or `"Repository"` if GitHub)
-- `date:Publication Date:start`: date in `YYYY-MM-DD` format
-- `date:Publication Date:is_datetime`: 0
-- Do NOT set `Interesting` — user rates manually
+```json
+{
+  "parent": { "database_id": "2f7896021e2380e7ae31c2d9ba136d34" },
+  "properties": {
+    "Title": { "title": [{ "text": { "content": "<article title>" } }] },
+    "URL": { "url": "<article URL>" },
+    "Summary": { "rich_text": [{ "text": { "content": "<summary, max 2000 chars>" } }] },
+    "Topic": { "select": { "name": "<topic>" } },
+    "Relevance Score": { "number": <score> },
+    "Newsletter": { "select": { "name": "<source>" } },
+    "Status": { "status": { "name": "New" } },
+    "Type": { "select": { "name": "Article" } },
+    "Publication Date": { "date": { "start": "YYYY-MM-DD" } }
+  }
+}
+```
 
-Batch all articles (both tracks combined) in a single API call.
+**Topic values by track:**
+- BI articles (Score A ≥ 6): `"AI for BI"`, Relevance Score = Score A
+- General AI articles (Score B ≥ 7): `"Agentic AI"` or `"General AI"`, Relevance Score = Score B
+- SWE articles (Score C ≥ 6): `"AI for SWE"`, Relevance Score = Score C
+
+**Type**: `"Article"` (or `"Repository"` if GitHub URL)
+Do NOT set `Interesting` — user rates manually.
+
+**Send one curl per article.** Add a small delay (~0.5s) between calls to respect rate limits. Use `sleep 0.3` between calls or batch them in a loop.
+
+**Example curl:**
+```bash
+curl -s -X POST https://api.notion.com/v1/pages \
+  -H "Authorization: Bearer $NOTION_TOKEN" \
+  -H "Notion-Version: 2022-06-28" \
+  -H "Content-Type: application/json" \
+  -d '{ "parent": { "database_id": "2f7896021e2380e7ae31c2d9ba136d34" }, "properties": { ... } }'
+```
+
+Check response for errors — if a 429 (rate limit) is returned, wait 1 second and retry.
 
 ---
 
@@ -217,7 +256,7 @@ Update `.claude/skills/curate/state.json`:
 - `tldr_ai.last_curated_date` → most recent TLDR AI date processed
 - `tldr_data.last_curated_date` → most recent TLDR Data date processed
 - `the_batch.last_issue` → highest issue number processed
-- Append to `runs` per source: `{ "date": "YYYY-MM-DD", "source": "...", "scanned": X, "saved_bi": N, "saved_general": M }`
+- Append to `runs` per source: `{ "date": "YYYY-MM-DD", "source": "...", "scanned": X, "saved_bi": N, "saved_swe": P, "saved_general": M }`
 
 Use the Edit tool to write the updated JSON.
 
@@ -235,13 +274,16 @@ Key stories: [list]
 ## 📊 AI for Business Intelligence
 [per source: list of saved articles with score and one-line reason]
 
+## 💻 AI for Software Development
+[per source: list of saved articles with score and one-line reason]
+
 ## Stats
-| Source | Scanned | BI Saved | General Saved |
-|--------|---------|----------|---------------|
-| TLDR AI | X | N | M |
-| TLDR Data | X | N | M |
-| The Batch | X | N | M |
-| Total | X | N | M |
+| Source | Scanned | BI Saved | SWE Saved | General Saved |
+|--------|---------|----------|-----------|---------------|
+| TLDR AI | X | N | P | M |
+| TLDR Data | X | N | P | M |
+| The Batch | X | N | P | M |
+| Total | X | N | P | M |
 
 Notion: [link to database]
 ```
@@ -251,7 +293,9 @@ Notion: [link to database]
 ## Tips
 
 - **BI track**: Be strict — only save articles truly relevant to BI analytics workflows
+- **SWE track**: Only save articles about the **paradigm shift** — not incremental tool improvements. Ask: "Does this article discuss a fundamental change in how products are built or teams are structured?" If no, filter out.
 - **General AI track**: Be selective — aim for 3-5 truly notable stories per run, not everything
 - **Key BI keywords**: "data analysis", "SQL", "business intelligence", "forecasting", "insights", "dashboard", "analytics", "AI analyst", "text-to-SQL"
+- **Key SWE keywords**: "vibe coding", "AI-native", "1-person startup", "end of software engineering", "team restructuring", "non-engineers building", "product development paradigm", "future of software teams", "AI replacing developers"
 - **Key General AI signals**: new frontier models, major product launches, significant research papers, industry-shifting events
-- **When in doubt on BI, filter out. When in doubt on General AI, also filter out.**
+- **When in doubt on BI, filter out. When in doubt on SWE, filter out — this track is about paradigm shift, not tool features. When in doubt on General AI, also filter out.**

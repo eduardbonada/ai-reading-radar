@@ -4,11 +4,12 @@ An intelligent newsletter curator that monitors AI-related emails, filters artic
 
 ## Current Scope (v2)
 
-**DUAL FOCUS**:
+**TRIPLE FOCUS**:
 1. AI for Business Intelligence & Data Analytics
 2. Data Governance for AI
+3. AI for Software Development
 
-Starting with two high-value filters to detect articles related to:
+Starting with three high-value filters to detect articles related to:
 
 **Topic 1: AI for Business Intelligence & Data Analytics**
 - AI data analysts and analytics automation
@@ -22,11 +23,21 @@ Starting with two high-value filters to detect articles related to:
 - Data lineage, provenance, and contracts
 - Metadata management and governance frameworks
 
-This dual-topic approach captures both the AI analytics tools and the data infrastructure needed to support them.
+**Topic 3: AI Paradigm Shift in Product & Software**
+- How AI fundamentally redefines product creation and product development
+- Restructuring of software teams, engineering orgs, and roles in the AI era
+- The shift from traditional software engineering to AI-native product building
+- "Vibe coding", no-code/low-code AI builders replacing traditional development
+- Non-engineers building software products with AI — democratization of development
+- New product development methodologies emerging from AI capabilities
+- Strategic/business impact: shrinking team sizes, changing hiring, new skill requirements
+- Founder/CEO/CTO perspectives on rebuilding product orgs around AI
+
+This triple-topic approach captures AI analytics tools, the data infrastructure needed to support them, and the paradigm shift AI is causing in how products and software are built.
 
 ## AI Interests & Filtering Criteria
 
-**DUAL FOCUS**: AI for Business Intelligence & Data Analytics + Data Governance for AI
+**TRIPLE FOCUS**: AI for Business Intelligence & Data Analytics + Data Governance for AI + AI for Software Development
 
 Articles should be selected based on relevance to:
 
@@ -46,6 +57,14 @@ Articles should be selected based on relevance to:
 - **Metadata Management**: Organizing and governing data definitions, tags, ownership
 - **Data Discovery**: Tools for finding and understanding data assets
 
+### Primary Interests - Topic 3: AI Paradigm Shift in Product & Software
+- **Redefining Product Development**: How AI changes the way products are conceived, built, and shipped
+- **Software Team Transformation**: Restructuring of engineering orgs, shrinking teams, changing roles (e.g. "1-person startup", "10x smaller teams")
+- **AI-Native Product Building**: New methodologies where AI is not a tool but the foundation of how software is created
+- **Democratization of Development**: Non-engineers building real products with AI, "vibe coding", low-code/no-code AI builders
+- **Strategic Industry Impact**: CEO/CTO perspectives on AI changing hiring, team structures, product strategy
+- **New Paradigms**: Death of traditional SDLC, shift from "writing code" to "directing AI", product managers who ship without engineers
+
 ### Must Include
 - Practical implementation examples (code, APIs, products)
 - Business use cases with measurable outcomes
@@ -59,7 +78,8 @@ Articles should be selected based on relevance to:
 - Hardware-focused articles (chips, GPUs)
 - Content focused on image generation, art, or creative applications
 - Consumer AI products (chatbots, personal assistants) unless BI-relevant
-- General LLM news unless directly applicable to analytics or data governance workflows
+- General LLM news unless directly applicable to analytics, data governance, or the paradigm shift in product/software
+- Incremental developer tool improvements (better autocomplete, code review bots) — unless framed as part of a larger industry shift
 
 ## Technical Architecture
 
@@ -69,26 +89,18 @@ Instead of building a traditional Python application, leverage Claude Code's eco
 
 ### Components
 
-1. **Email Integration** (MCP Server)
-   - Use existing Gmail MCP server or build custom email MCP
-   - Fetch unread newsletters
-   - Extract email body (HTML/text with article summaries)
-   - Mark emails as read/archived after processing
+1. **Newsletter Input** (Manual / Paste)
+   - User pastes newsletter content directly into Claude
+   - Extract article titles, summaries, and URLs from pasted content
+   - No email MCP needed - newsletters are provided as input
 
-2. **Newsletter Parsing** (Claude Analysis)
-   - Parse email content to extract:
-     - Article titles
-     - Newsletter-provided summaries (already written!)
-     - Article URLs
-   - No need to fetch full article content - newsletters do the heavy lifting
-
-3. **Article Filtering** (Subagents or Direct Analysis)
+2. **Article Filtering** (Subagents or Direct Analysis)
    - Analyze newsletter summaries against BI criteria (from CLAUDE.md)
    - Assign relevance scores (0-10) based on BI focus
    - Tag articles (AI Data Analyst, Text-to-SQL, BI Automation, etc.)
    - Filter out non-BI articles (score <6)
 
-4. **Notion Integration** (MCP Server)
+3. **Notion Integration** (MCP Server)
    - Existing Notion MCP server for database writes
    - Batch insert filtered articles with:
      - Title (from newsletter)
@@ -96,11 +108,11 @@ Instead of building a traditional Python application, leverage Claude Code's eco
      - URL (for future reading)
      - Source, tags, relevance score
 
-5. **Orchestration** (Custom Skills)
+4. **Orchestration** (Custom Skills)
    - `/curate` skill that:
-     - Fetches unread newsletters via email MCP
-     - Parses email body to extract article data
-     - Filters articles by BI relevance
+     - Takes pasted newsletter content as input
+     - Parses content to extract article data
+     - Filters articles by relevance
      - Writes to Notion via MCP
    - `/weekly-summary` skill for AI BI landscape digest
 
@@ -108,8 +120,7 @@ Instead of building a traditional Python application, leverage Claude Code's eco
 
 - **Platform**: Claude Code (CLI)
 - **MCP Servers**:
-  - Gmail/Email MCP (custom or community) - for reading newsletter emails
-  - Notion MCP (existing in registry) - for writing curated articles
+  - Notion MCP (`@notionhq/notion-mcp-server`) - for writing curated articles
 - **Skills**: Custom skills for curation workflows
 - **Subagents**: Optional - for parallel filtering if processing many articles
 - **Storage**: Notion as primary database
@@ -134,12 +145,6 @@ ai-reading-radar/
 │   └── skills/                    # Custom Claude Code skills
 │       ├── curate-newsletters.md  # Main curation workflow skill
 │       └── weekly-summary.md      # Weekly AI BI digest skill
-├── mcp-servers/                   # Custom MCP servers (if needed)
-│   └── email-newsletter/          # Custom email MCP (optional)
-│       ├── package.json
-│       ├── src/
-│       │   └── index.ts
-│       └── README.md
 └── examples/
     ├── sample-newsletters.md      # Example newsletter sources
     └── sample-analysis.md         # Example article analysis output
@@ -164,13 +169,7 @@ ai-reading-radar/
 3. **Structured output**: Title, Summary (from newsletter), URL, Relevance, Tags
 4. **Goal**: 30min manual curation → 2min with `/curate` skill
 
-### Phase 3: Full Email Integration
-1. **Setup Email MCP**: Build simple Gmail reader or use existing MCP
-2. **Auto-fetch newsletters**: Skill pulls unread emails with label "AI Newsletter"
-3. **Scheduled runs**: Daily cron job running `claude /curate`
-4. **Goal**: Zero manual work - wake up to curated Notion list
-
-### Phase 4: Intelligence & Expansion
+### Phase 3: Intelligence & Expansion
 1. **Weekly summary**: `/weekly-summary` generates "State of AI for BI" digest
 2. **Trend detection**: "Most mentioned: Text-to-SQL tools (5 articles this week)"
 3. **Expand scope**: Add agents, RAG, LLM topics once BI filter is validated
@@ -180,7 +179,7 @@ ai-reading-radar/
 
 **Database Name**: "Data & AI Literature"
 **Database ID**: `2f7896021e2380e7ae31c2d9ba136d34`
-**Notion API Key**: Configured in `~/Library/Application Support/Claude/claude_desktop_config.json`
+**Notion API Key**: Configured as `NOTION_TOKEN` in `~/.claude/config.json` (MCP server config)
 
 **Fields**:
 - **Title** (title): Article headline
@@ -189,6 +188,7 @@ ai-reading-radar/
 - **Topic** (select): Primary focus area
   - AI for Business Intelligence
   - Data Governance for AI
+  - AI for SWE
 - **Relevance Score** (number): 0-10 rating for relevance
 - **Category** (multi-select): Tags for categorization
   - AI Tools
@@ -225,35 +225,26 @@ ai-reading-radar/
   "mcpServers": {
     "notion": {
       "command": "npx",
-      "args": ["-y", "@notionhq/client-mcp"],
+      "args": ["-y", "@notionhq/notion-mcp-server"],
       "env": {
-        "NOTION_API_KEY": "secret_...",
+        "NOTION_TOKEN": "ntn_...",
         "NOTION_DATABASE_ID": "..."
-      }
-    },
-    "gmail": {
-      "command": "node",
-      "args": ["./mcp-servers/email-newsletter/build/index.js"],
-      "env": {
-        "GMAIL_ADDRESS": "...",
-        "GMAIL_APP_PASSWORD": "..."
       }
     }
   }
 }
 ```
 
-**Note**: Only 2 MCP servers needed - Gmail for reading emails, Notion for writing results
+**Note**: Only Notion MCP server needed - newsletter content is provided as input
 
 ### API Keys Required
 - **Anthropic API**: Already configured in Claude Code
 - **Notion API**: Create integration at notion.so/my-integrations
-- **Gmail App Password**: Generate at myaccount.google.com/apppasswords
 
 ## Why Claude Code vs Traditional Python?
 
 **Advantages of this approach:**
-1. **Super simple architecture**: Just 2 MCP servers (Gmail + Notion) - no web scraping needed!
+1. **Super simple architecture**: Just Notion MCP server - no web scraping or email integration needed!
 2. **Faster to build**: No boilerplate API clients, no HTML parsing, no article extraction
 3. **Flexible prompting**: Filtering logic in natural language, not rigid code
 4. **Easy iteration**: Update CLAUDE.md criteria, re-run - no code changes
@@ -262,8 +253,8 @@ ai-reading-radar/
 7. **Newsletters do the work**: They already summarized articles - just parse and filter!
 
 **How it works:**
-1. Newsletter arrives: "New AI tool for data analysis: DataGPT..."
-2. Claude reads email, extracts: title, summary, URL
+1. User pastes newsletter: "New AI tool for data analysis: DataGPT..."
+2. Claude parses content, extracts: title, summary, URL
 3. Claude analyzes: "BI relevance: 8/10 - AI data analyst tool"
 4. If score >6 → Write to Notion with tags
 

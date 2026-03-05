@@ -36,50 +36,74 @@ When this skill is invoked with `/read <identifier>`:
 
 ### Step 1 — Ensure "Reading Time" field exists
 
-Call `mcp__claude_ai_Notion__notion-update-data-source` to add the `Reading Time` number property. This is idempotent — safe to call even if the field already exists.
+Use curl to update the database schema (idempotent — safe if field already exists):
 
-- `data_source_id`: `2f789602-1e23-801d-9b00-000b810d3659`
-- `properties`: `{ "Reading Time": { "number": {} } }`
+```bash
+curl -s -X PATCH "https://api.notion.com/v1/databases/2f7896021e2380e7ae31c2d9ba136d34" \
+  -H "Authorization: Bearer $NOTION_TOKEN" \
+  -H "Notion-Version: 2022-06-28" \
+  -H "Content-Type: application/json" \
+  -d '{ "properties": { "Reading Time": { "number": {} } } }'
+```
 
 ### Step 2 — Resolve the Notion page
 
-Determine what kind of identifier was provided:
+**API details for all Notion calls in this skill:**
+- **Token**: Read from config before any API calls: `NOTION_TOKEN=$(grep -o '"NOTION_TOKEN": "[^"]*"' ~/.claude/config.json | cut -d'"' -f4)`
+- Auth header: `Authorization: Bearer $NOTION_TOKEN`
+- Version header: `Notion-Version: 2022-06-28`
 
 **Case A: Notion URL or UUID**
-- If the identifier matches `notion.so/...` or is a UUID (e.g. `2f789602-...`), extract/use the page ID directly.
+- If the identifier matches `notion.so/...` or is a UUID, extract/use the page ID directly.
 
 **Case B: Article URL** (starts with `http://` or `https://` and is NOT a notion.so URL)
-- Call `mcp__claude_ai_Notion__notion-search` with:
-  - `query`: the article URL
-  - `data_source_url`: `collection://2f789602-1e23-801d-9b00-000b810d3659`
+- Query the database to find the page by URL:
+```bash
+curl -s -X POST "https://api.notion.com/v1/databases/2f7896021e2380e7ae31c2d9ba136d34/query" \
+  -H "Authorization: Bearer $NOTION_TOKEN" \
+  -H "Notion-Version: 2022-06-28" \
+  -H "Content-Type: application/json" \
+  -d '{ "filter": { "property": "URL", "url": { "equals": "<article_url>" } } }'
+```
 - Use the first result's page ID.
-- If no result, try searching with just the domain + path portion.
-- If still no result, inform the user: "No Notion page found for this URL."
+- If no result, inform the user: "No Notion page found for this URL."
 
 **Case C: Title string** (anything else)
-- Call `mcp__claude_ai_Notion__notion-search` with:
-  - `query`: the title string
-  - `data_source_url`: `collection://2f789602-1e23-801d-9b00-000b810d3659`
-- If exactly one result: use it.
-- If multiple results: show the top 3 (title + URL) and ask the user to confirm which one.
-- If zero results: inform user and stop.
+- Search Notion:
+```bash
+curl -s -X POST "https://api.notion.com/v1/search" \
+  -H "Authorization: Bearer $NOTION_TOKEN" \
+  -H "Notion-Version: 2022-06-28" \
+  -H "Content-Type: application/json" \
+  -d '{ "query": "<title>", "filter": { "property": "object", "value": "page" } }'
+```
+- If exactly one result: use it. If multiple: show top 3 and ask user. If zero: inform and stop.
 
 ### Step 3 — Fetch the Notion page
 
-Call `mcp__claude_ai_Notion__notion-fetch` with the resolved page ID.
+Retrieve the page and its properties:
+```bash
+curl -s "https://api.notion.com/v1/pages/<page_id>" \
+  -H "Authorization: Bearer $NOTION_TOKEN" \
+  -H "Notion-Version: 2022-06-28"
+```
 
-Extract:
-- `userDefined:URL` — the article URL to fetch content from
-- `Title` — article title
-- `Summary` — existing newsletter summary
-- `Status` — current status value
-- Body content — check if the page body is blank (`<blank-page>`) or already has content
+And get the page content (children blocks):
+```bash
+curl -s "https://api.notion.com/v1/blocks/<page_id>/children" \
+  -H "Authorization: Bearer $NOTION_TOKEN" \
+  -H "Notion-Version: 2022-06-28"
+```
 
-**If `userDefined:URL` is missing or empty**: Inform the user that the Notion page has no URL stored and stop.
+Extract from the page properties:
+- `URL` property → the article URL to fetch content from
+- `Title` property → article title
+- `Summary` property → existing newsletter summary
+- `Status` property → current status value
+- Children blocks → check if body is empty or already has content
 
-**If body already has content** (not blank): Inform the user:
-> "This page already has extended content in its body. Overwrite with a fresh summary?"
-> Wait for confirmation before proceeding. If user says no, stop.
+**If URL is missing or empty**: Inform the user and stop.
+**If body already has content**: Ask user to confirm before overwriting.
 
 ### Step 4 — Fetch the article
 
@@ -119,17 +143,33 @@ Generate a structured extended summary using the fetched article content (and ex
 [1 paragraph connecting this article to the reader's focus areas: BI automation, data governance, text-to-SQL, data quality, AI analytics agents, etc. Be specific about how a data practitioner could apply or be affected by this.]
 ```
 
-Call `mcp__claude_ai_Notion__notion-update-page` with:
-- `page_id`: the resolved page ID
-- `command`: `"replace_content"`
-- `new_str`: the generated Markdown above
+Write the summary to the Notion page body by appending blocks. First, delete any existing children if overwriting, then add new blocks:
+
+```bash
+# Add content blocks to the page
+curl -s -X PATCH "https://api.notion.com/v1/blocks/<page_id>/children" \
+  -H "Authorization: Bearer $NOTION_TOKEN" \
+  -H "Notion-Version: 2022-06-28" \
+  -H "Content-Type: application/json" \
+  -d '{ "children": [ <block objects> ] }'
+```
+
+Use Notion block objects: `heading_2` for section headers, `paragraph` for text, `bulleted_list_item` for bullets. Rich text content max 2000 chars per block — split longer text across multiple paragraph blocks.
 
 ### Step 6 — Update properties
 
-Make **one** `mcp__claude_ai_Notion__notion-update-page` call with `command: "update_properties"`:
+Update page properties via PATCH:
 
-- `"Reading Time"`: `Math.ceil(word_count / 200)` — round up to nearest minute (use ~200 words/minute reading speed). Use the word count from the fetched article content (Step 4). If content was partially fetched, use what is available.
-- `"Status"`: Set to `"Not started"` **only if** the current status (from Step 3) is `"New"`. If status is anything else (Not started, Next, In progress, Done), leave it unchanged.
+```bash
+curl -s -X PATCH "https://api.notion.com/v1/pages/<page_id>" \
+  -H "Authorization: Bearer $NOTION_TOKEN" \
+  -H "Notion-Version: 2022-06-28" \
+  -H "Content-Type: application/json" \
+  -d '{ "properties": { "Reading Time": { "number": <minutes> }, "Status": { "status": { "name": "Not started" } } } }'
+```
+
+- `"Reading Time"`: `ceil(word_count / 200)` — round up to nearest minute (~200 wpm for technical content).
+- `"Status"`: Set to `"Not started"` **only if** the current status is `"New"`. Otherwise omit the Status property from the PATCH.
 
 ### Step 7 — Output to user
 
@@ -150,8 +190,8 @@ Extended summary written to page body. Open the page to read the full analysis.
 
 ## Error Recovery
 
-- If any MCP call fails with a rate limit error, wait 1 second and retry once.
-- If `notion-update-data-source` fails (field may already exist with different type), skip Step 1 and continue — the field likely already exists.
+- If any Notion API call returns 429 (rate limit), wait 1 second and retry once.
+- If the database schema PATCH fails (field may already exist with different type), skip Step 1 and continue — the field likely already exists.
 - If `WebFetch` returns very little content (<200 words), note this in the summary and use the existing newsletter summary as the primary source for the extended summary.
 
 ## Tips
